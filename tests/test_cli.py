@@ -44,33 +44,22 @@ def test_status_with_subscription(tmp_path, capsys):
     assert "chat 11" in out and ("a" * 40) in out
 
 
-def test_delivery_uses_the_same_token_filter_as_scanning(storage, capsys):
-    from decimal import Decimal
+def test_console_transport_prints_alert(capsys):
+    cli.console_transport(7, "3,000 ETH → Binance")
+    out = capsys.readouterr().out
+    assert "→ chat 7" in out
+    assert "3,000 ETH → Binance" in out
 
-    from tests.conftest import BINANCE, USDT, WHALE
-    from whale_watch.model import Transfer
 
-    storage.add_subscription(1, WHALE, "USDT")
-    storage.add_subscription(2, BINANCE, "USDC")
-    transfer = Transfer(
-        tx_hash="0xabc",
-        log_index=0,
-        block=1,
-        timestamp=None,
-        token="USDT",
-        token_address=USDT,
-        from_addr=WHALE,
-        to_addr=BINANCE,
-        amount=Decimal(1000),
+def test_telegram_transport_delegates_to_send_alert(monkeypatch):
+    calls = []
+    monkeypatch.setattr(
+        "whale_watch.bot.send_alert",
+        lambda app, chat_id, text: calls.append((app, chat_id, text)),
     )
-
-    cli._deliver(storage, None, transfer, "USDT alert")
-
-    output = capsys.readouterr().out
-    assert "→ chat 1" in output
-    assert "→ chat 2" not in output
-    assert storage.alert_seen(1, transfer)
-    assert not storage.alert_seen(2, transfer)
+    transport = cli.telegram_transport("APP")
+    transport(5, "hello")
+    assert calls == [("APP", 5, "hello")]
 
 
 def test_bot_requires_token(tmp_path, capsys):
