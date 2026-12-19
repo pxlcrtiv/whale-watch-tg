@@ -11,6 +11,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Bot `--send-telegram` integration tests with a live bot token once one is
   provided (keyless mocks cover the handlers today).
 
+### Changed
+
+- Alert building and delivery now share one `whale_watch/pipeline.py` module
+  used by both `whale-watch demo` and the watcher loop; delivery goes through an
+  injected transport (console or Telegram) instead of the private `cli._deliver`.
+
 ### Fixed
 
 - Subscription token filters now apply consistently during scanning and alert

@@ -22,7 +22,7 @@ If these files don't exist, **proceed silently**. Don't flag their absence or su
 ├── docs/
 │   └── adr/
 │       └── YYYY-MM-DD-short-title.md
-└── src/
+└── whale_watch/
 ```
 
 ## Use the glossary's vocabulary
