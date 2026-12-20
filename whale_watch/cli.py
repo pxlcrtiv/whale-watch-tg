@@ -18,11 +18,13 @@ import logging
 import sys
 import time
 from datetime import datetime, timezone
+from functools import partial
 from pathlib import Path
 
 from . import DEFAULT_RPC_URL, DEMO_CHAT_ID
 from .enrich import load_known_addresses, load_tokens
 from .fixtures import load_fixture_transfers, run_fixture_demo
+from .pipeline import AlertPipeline
 from .preview import render_preview
 from .storage import Storage
 
@@ -70,8 +72,6 @@ def cmd_demo(args: argparse.Namespace) -> int:
 
 # ---------------------------------------------------------------------- watch
 def cmd_watch(args: argparse.Namespace) -> int:
-    from .enrich import classify_direction, tag_address
-    from .summarizer import Summarizer
     from .watcher import EventScanner, ScanError, Web3Provider
 
     storage = Storage(args.db)
@@ -85,7 +85,7 @@ def cmd_watch(args: argparse.Namespace) -> int:
         print("Add more with `whale-watch watch --subscribe 0x…` or via the bot.")
         storage.add_subscription(DEMO_CHAT_ID, "0x28c6c06298d514db089934071355e5743bf21d60")
 
-    app = None
+    transport = console_transport
     if args.send_telegram:
         from .bot import build_application, token_from_env
 
@@ -94,9 +94,10 @@ def cmd_watch(args: argparse.Namespace) -> int:
             print("ERROR: --send-telegram needs TELEGRAM_BOT_TOKEN (see README).")
             return 2
         app = build_application(token, storage.db_path)  # delivery-only, no polling
+        transport = telegram_transport(app)
 
     provider = Web3Provider(args.rpc)
-    summ = Summarizer()
+    pipeline = AlertPipeline(storage, transport=transport, known=known)
     scanner = EventScanner(storage, provider, tokens, chain="ethereum", batch_size=args.batch)
     print(f"Scanning ethereum via {args.rpc} every {args.interval}s "
           f"(batch {args.batch} blocks) — Ctrl-C to stop.")
@@ -111,32 +112,22 @@ def cmd_watch(args: argparse.Namespace) -> int:
             print(f"[{datetime.now(timezone.utc).strftime('%H:%M:%S')}] scanned "
                   f"{result.scanned_blocks} blocks · {result.logs_seen} logs · "
                   f"{result.new_events} new event(s) · cursor {result.cursor}")
-        for transfer in result.alerts:
-            from_tag = tag_address(transfer.from_addr, known)
-            to_tag = tag_address(transfer.to_addr, known)
-            alert = summ.build_alert(
-                transfer, from_tag, to_tag, classify_direction(from_tag, to_tag)
-            )
-            _deliver(storage, app, transfer, alert.summary)
+        report = pipeline.publish(result.alerts)
+        for skipped in report.skipped:
+            print(f"⏳ chat {skipped.chat_id}: skipped — {skipped.reason}")
         time.sleep(args.interval)
 
 
-def _deliver(storage: Storage, app, transfer, text: str) -> None:
-    """Route an alert to every subscribed chat (or the console demo chat)."""
-    chats = sorted(storage.watch_plan().chats_for(transfer))
-    for chat in chats:
-        ok, reason = storage.alert_allowed(chat)
-        if not ok:
-            print(f"⏳ chat {chat}: skipped — {reason}")
-            continue
-        if app is not None:
-            from .bot import send_alert
+def console_transport(chat_id: int, text: str) -> None:
+    """Console adapter: print the exact subscriber text under its chat header."""
+    print(f"\n→ chat {chat_id}\n{text}\n")
 
-            send_alert(app, chat, text)
-            storage.record_alert(chat, transfer)
-        else:
-            print(f"\n→ chat {chat}\n{text}\n")
-            storage.record_alert(chat, transfer)
+
+def telegram_transport(app):
+    """Telegram adapter: reuse the bot's fire-and-forget send helper."""
+    from .bot import send_alert
+
+    return partial(send_alert, app)
 
 
 # ------------------------------------------------------------------------ bot

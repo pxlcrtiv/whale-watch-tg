@@ -12,8 +12,8 @@ from datetime import datetime, timezone
 from decimal import Decimal
 from pathlib import Path
 
-from .enrich import classify_direction, load_known_addresses, tag_address
 from .model import Transfer
+from .pipeline import AlertPipeline
 from .summarizer import Summarizer
 
 FIXTURES_PATH = Path(__file__).parent / "data" / "fixtures" / "transfers.json"
@@ -48,18 +48,11 @@ def run_fixture_demo(
     """Full pipeline over the fixtures: enrich -> summarize -> render.
 
     Returns the Alert list. Pure (no DB, no network) so the demo is keyless and
-    deterministic under test.
+    deterministic under test — and, via AlertPipeline, the same build path the
+    watcher loop uses for live transfers.
     """
-    known = load_known_addresses()
-    summarizer = summarizer or Summarizer()
-    transfers = transfers if transfers is not None else load_fixture_transfers()
-    alerts = []
-    for t in transfers:
-        from_tag = tag_address(t.from_addr, known)
-        to_tag = tag_address(t.to_addr, known)
-        direction = classify_direction(from_tag, to_tag)
-        alerts.append(summarizer.build_alert(t, from_tag, to_tag, direction, source=source))
-    return alerts
+    pipeline = AlertPipeline(summarizer=summarizer, source=source)
+    return pipeline.alerts(transfers if transfers is not None else load_fixture_transfers())
 
 
 def demo_timestamp() -> str:
