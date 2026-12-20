@@ -561,7 +561,6 @@ Large OTC settlements are often settled from cold wallets to an under-the-radar 
 
 ## 2026-11-11 — Whale tip of the day: Dust attacks and address contamination
 
-<<<<<<< Updated upstream
 Attackers airdrop tiny amounts (dust) to many wallets to cluster them (privacy deanonymization). If you subscribe to every address that 'sent you dust', you'll build a map of clusters — and scanners that alert on dust-level transfers teach you nothing. Filter by minimum USD value; whale-watch's WATCH class starts at $100K per transfer.
 
 > `whale-watch demo`
@@ -580,9 +579,6 @@ A transfer's block timestamp is when the block was minted, not when the tx was s
 
 > `whale-watch demo`
 
-=======
-Attackers airdrop tiny amounts (dust) to many wallets 
->>>>>>> Stashed changes
 
 ## 2026-11-14 — Whale tip of the day: Chain splits: what works on Ethereum generalizes
 
