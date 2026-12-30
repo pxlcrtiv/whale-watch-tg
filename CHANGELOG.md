@@ -16,6 +16,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Alert building and delivery now share one `whale_watch/pipeline.py` module
   used by both `whale-watch demo` and the watcher loop; delivery goes through an
   injected transport (console or Telegram) instead of the private `cli._deliver`.
+- `Alert` now carries the full `(name, kind)` enrichment tags and renders its own
+  `summary` and `rate_class` on construction; `render_alert` lives beside it in
+  `whale_watch/model.py`, and the HTML preview reads tags off the Alert instead
+  of re-tagging addresses from the global known-address list.
 
 ### Fixed
 

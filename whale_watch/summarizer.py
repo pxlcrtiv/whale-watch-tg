@@ -21,11 +21,10 @@ import json
 import os
 import urllib.error
 import urllib.request
-from datetime import datetime, timezone
 from decimal import Decimal
 
 from .enrich import DIR_FROM_EXCHANGE, DIR_INTERNAL, DIR_P2P, DIR_TO_EXCHANGE
-from .model import Alert, Transfer, fmt_usd, rate_class_for, short_addr
+from .model import Alert, Transfer, fmt_usd
 
 NARRATIVES = {
     DIR_TO_EXCHANGE: "Likely sell pressure: large inflow to a centralized exchange.",
@@ -71,23 +70,13 @@ class Summarizer:
         *,
         source: str = "live",
     ) -> Alert:
-        narrative = self.narrative(transfer, from_tag, to_tag, direction)
-        summary = render_alert(
-            transfer,
+        """Narrate the transfer, then hand the Alert everything it renders itself from."""
+        return Alert(
+            transfer=transfer,
             from_tag=from_tag,
             to_tag=to_tag,
             direction=direction,
-            narrative=narrative,
-            source=source,
-        )
-        return Alert(
-            transfer=transfer,
-            from_tag=from_tag[0] if from_tag else None,
-            to_tag=to_tag[0] if to_tag else None,
-            direction=direction,
-            narrative=narrative,
-            summary=summary,
-            rate_class=rate_class_for(transfer.value_usd),
+            narrative=self.narrative(transfer, from_tag, to_tag, direction),
             source=source,
         )
 
@@ -127,50 +116,6 @@ class Summarizer:
             body = json.loads(resp.read().decode())
         text = body["choices"][0]["message"]["content"].strip()
         return text if text else self._template_narrative(direction)
-
-
-def render_alert(
-    transfer: Transfer,
-    *,
-    from_tag: tuple[str, str] | None,
-    to_tag: tuple[str, str] | None,
-    direction: str,
-    narrative: str,
-    source: str,
-    at: datetime | None = None,
-) -> str:
-    """The exact message a subscriber receives (Telegram-flavored plain text).
-
-    Example:
-      🐋 Whale alert · ETH · LARGE ($7.20M)
-
-      3,000 ETH (≈ $7.20M) → Binance
-      Likely sell pressure: large inflow to a centralized exchange.
-
-      From 0x8a355f52…1b4f2e (untagged)
-      To   0x28c6c062…bf21d60 (Binance · exchange)
-      Tx   0x00000000…000001 · block 19,999,991 · ethereum
-      2026-08-23 12:00:00 UTC
-
-      Demo fixture — informational only, not trading advice.
-    """
-    at = at or (datetime.fromtimestamp(transfer.timestamp, tz=timezone.utc) if transfer.timestamp else datetime.now(timezone.utc))
-    target = to_tag[0] if to_tag else "an unknown address"
-    lines = [
-        f"🐋 Whale alert · {transfer.token} · {rate_class_for(transfer.value_usd)} ({fmt_usd(transfer.value_usd)})",
-        "",
-        f"{transfer.amount_fmt()} {transfer.token} (≈ {fmt_usd(transfer.value_usd)}) → {target}",
-        narrative,
-        "",
-        f"From {short_addr(transfer.from_addr)} ({from_tag[0] + ' · ' + from_tag[1] if from_tag else 'untagged'})",
-        f"To   {short_addr(transfer.to_addr)} ({to_tag[0] + ' · ' + to_tag[1] if to_tag else 'untagged'})",
-        f"Tx   {short_addr(transfer.tx_hash)} · block {transfer.block:,} · {transfer.token_address[:10]}…",
-        at.strftime("%Y-%m-%d %H:%M:%S UTC"),
-        "",
-    ]
-    if source == "fixture":
-        lines.append("Demo fixture — informational only, not trading advice.")
-    return "\n".join(lines).strip()
 
 
 def fmt_amount_units(amount: Decimal, token: str) -> str:

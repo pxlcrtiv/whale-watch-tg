@@ -15,7 +15,7 @@ def test_demo_headline_alert_is_sell_pressure(fixtures):
     alerts = run_fixture_demo(fixtures)
     first = alerts[0]
     assert first.direction == DIR_TO_EXCHANGE
-    assert first.to_tag == "Binance"
+    assert first.to_tag == ("Binance", "exchange")
     assert "3,000 ETH" in first.summary
     assert "Binance" in first.summary
     assert "sell pressure" in first.summary

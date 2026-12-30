@@ -13,7 +13,6 @@ import html as _html
 from datetime import datetime, timezone
 from pathlib import Path
 
-from .enrich import tag_address
 from .model import fmt_usd, short_addr
 
 _CSS = """
@@ -81,10 +80,9 @@ def render_preview(alerts: list, out_path: str | Path) -> Path:
 def _card(alert) -> str:
     t = alert.transfer
     badge_cls = {"MEGA MOVE": "mega", "LARGE": "large"}.get(alert.rate_class, "watch")
-    target = _html.escape(alert.to_tag or "an unknown address")
-    from_tag = tag_address(t.from_addr)
+    from_tag, to_tag = alert.from_tag, alert.to_tag
+    target = _html.escape(to_tag[0]) if to_tag else "an unknown address"
     from_lbl = f"{from_tag[0]} · {from_tag[1]}" if from_tag else "untagged"
-    to_tag = tag_address(t.to_addr)
     to_lbl = f"{to_tag[0]} · {to_tag[1]}" if to_tag else "untagged"
     return f"""<div class="card">
   <div class="head">

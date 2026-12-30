@@ -29,7 +29,7 @@ def test_alerts_enrich_and_summarize(fixtures):
     alerts = AlertPipeline(source="fixture").alerts(fixtures)
 
     assert len(alerts) == len(fixtures)
-    assert alerts[0].to_tag == "Binance"
+    assert alerts[0].to_tag == ("Binance", "exchange")
     assert alerts[0].direction == "to_exchange"
     assert "sell pressure" in alerts[0].summary
     assert all(alert.source == "fixture" for alert in alerts)

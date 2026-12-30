@@ -4,8 +4,8 @@ from decimal import Decimal
 
 from tests.conftest import BINANCE, WHALE
 from whale_watch.enrich import DIR_TO_EXCHANGE, classify_direction, tag_address
-from whale_watch.model import Transfer
-from whale_watch.summarizer import NARRATIVES, Summarizer, fmt_usd, rate_class_for
+from whale_watch.model import Transfer, rate_class_for
+from whale_watch.summarizer import NARRATIVES, Summarizer, fmt_usd
 
 
 def _transfer(amount: str = "3000", usd: str = "7200000", token: str = "ETH", to: str = BINANCE) -> Transfer:
@@ -49,7 +49,7 @@ def test_build_alert_produces_full_subscriber_text():
     assert "Demo fixture" in alert.summary
     assert "LARGE" in alert.summary and "$7.20M" in alert.summary
     assert alert.rate_class == "LARGE"
-    assert alert.from_tag == "Binance" or alert.to_tag == "Binance"
+    assert alert.to_tag == ("Binance", "exchange")
     assert alert.source == "fixture"
 
 
